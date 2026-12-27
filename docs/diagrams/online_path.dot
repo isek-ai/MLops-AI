@@ -1,0 +1,40 @@
+// Online path (alternative). Render: dot -Tsvg online_path.dot -o online_path.svg
+digraph online {
+  graph [rankdir=TB, fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, pad=0.2,
+         label="Online path: request per free PC", labelloc=t, fontsize=13];
+  node  [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#444444", fontname="DejaVu Sans", fontsize=10];
+  edge  [color="#444444", fontname="DejaVu Sans", fontsize=9];
+
+  trig [label="Trigger: scheduler request\nfor each free PC at cycle start\nor when a PC becomes free", shape=oval, fillcolor="#e8eefc"];
+  sch  [label="Job scheduler\n(data / LLM team)", fillcolor="#f3f3f3"];
+  cms  [label="Club management system API\n1 request/s per client\n(club IT / vendor)", shape=cylinder, fillcolor="#f3f3f3"];
+
+  subgraph cluster_svc {
+    label="SERVICE BOUNDARY: idle-forecast API"; style="dashed,rounded"; color="#1f5fbf"; fontcolor="#1f5fbf"; fontsize=11;
+    api  [label="1. POST /v1/predict\npc_id, as_of_ts"];
+    live [label="2. Read live state and\nbookings of this PC"];
+    feat [label="3. Build features\n+ 4-week history cache"];
+    val  [label="4. Validate\nknown pc_id, age ≤ 120 s", shape=diamond, style="filled", fillcolor="#fff6e0"];
+    inf  [label="5. Inference\np_free_next_60m"];
+    resp [label="6. HTTP 200\nJSON response", fillcolor="#eaf7ea"];
+  }
+
+  sch2 [label="Job scheduler\n(receives answers)", fillcolor="#f3f3f3"];
+  ag  [label="PC agent on each PC", fillcolor="#f3f3f3"];
+  {rank=same; trig; cms;}
+  err [label="HTTP 422\nPC kept for guests", fillcolor="#fde8e8"];
+  adm [label="Shift administrator", fillcolor="#f3f3f3"];
+
+  trig -> sch;
+  sch -> api [label="request x up to 100"];
+  api -> live;
+  cms -> live [label="input source"];
+  live -> feat -> val;
+  val -> inf [label="pass"];
+  inf -> resp;
+  resp -> sch2 [label="delivery:\nsynchronous response"];
+  sch2 -> ag [label="7. Action: lease PC for 15 min\nor keep for guests"];
+  val -> err [label="fail"];
+  err -> sch2;
+  err -> adm [label="alert if over 5%\nof a cycle fails"];
+}

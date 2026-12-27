@@ -1,0 +1,37 @@
+// Batch path (recommended). Render: dot -Tsvg batch_path.dot -o batch_path.svg
+digraph batch {
+  graph [rankdir=TB, fontname="DejaVu Sans", fontsize=11, nodesep=0.35, ranksep=0.45, pad=0.2,
+         label="Batch path: scheduled job every 15 minutes", labelloc=t, fontsize=13];
+  node  [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#444444", fontname="DejaVu Sans", fontsize=10];
+  edge  [color="#444444", fontname="DejaVu Sans", fontsize=9];
+
+  cron [label="Trigger:\nschedule every 15 min\nat :00 :15 :30 :45", shape=oval, fillcolor="#e8eefc"];
+  cms  [label="Club management system\nsessions + bookings\n(club IT / vendor)", shape=cylinder, fillcolor="#f3f3f3"];
+
+  subgraph cluster_svc {
+    label="SERVICE BOUNDARY: idle-forecast batch job"; style="dashed,rounded"; color="#1f5fbf"; fontcolor="#1f5fbf"; fontsize=11;
+    exp  [label="1. Bulk export snapshot\nas_of_ts = t, one call"];
+    feat [label="2. Build features\n100 PCs + 4-week history"];
+    val  [label="3. Validate\n100 PCs, age ≤ 120 s", shape=diamond, style="filled", fillcolor="#fff6e0"];
+    inf  [label="4. Inference\np_free_next_60m"];
+    out  [label="5. Output table idle_forecast\n+ message forecast_ready", shape=cylinder, fillcolor="#eaf7ea"];
+  }
+
+  sch  [label="Job scheduler\n(data / LLM team)", fillcolor="#f3f3f3"];
+  ag   [label="PC agent on each PC\nstart, checkpoint, stop job", fillcolor="#f3f3f3"];
+  fail [label="forecast_unavailable\nno new leases", fillcolor="#fde8e8"];
+  adm  [label="Shift administrator", shape=box, fillcolor="#f3f3f3"];
+
+  cron -> exp;
+  cms  -> exp [label="input source"];
+  exp -> feat -> val;
+  val -> inf [label="pass"];
+  inf -> out;
+  out -> sch [label="delivery:\nrows + message"];
+  sch -> ag  [label="6. Action: lease PC for 15 min\nor keep for guests"];
+  val -> fail [label="fail"];
+  fail -> sch;
+  fail -> adm [label="alert"];
+  {rank=same; cron; cms;}
+  cms -> ag [style=dashed, label="guest login / new booking event\n(safety stop, no model)", constraint=false];
+}

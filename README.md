@@ -12,6 +12,7 @@ disturbing guests. The data are **synthetic** (generated in `data/`).
 ## Assignment 1 (Week 2): design document and ADR
 
 - **Document:** [`docs/assignment1_design_adr.md`](docs/assignment1_design_adr.md) (design document + ADR-001, with Mermaid diagrams)
+- **Submission file:** [`docs/submission/Assignment1_submission.md`](docs/submission/Assignment1_submission.md) and [PDF](docs/submission/Assignment1_submission.pdf), rebuilt with `python scripts/build_submission.py`
 - **Team roles and defence plan:** [`docs/team_roles.md`](docs/team_roles.md)
 - **AI-use declaration:** [`docs/ai_use_declaration.md`](docs/ai_use_declaration.md)
 - **Data card:** [`data/README.md`](data/README.md)

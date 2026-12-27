@@ -8,8 +8,9 @@ Sources (edit these, then rerun this script):
 Outputs:
   docs/submission/Assignment1_submission.md   (Mermaid diagrams, renders on GitHub)
   docs/submission/Assignment1_submission.pdf  (Graphviz diagrams as SVG)
+  docs/submission/Assignment1_submission.docx (Word, Graphviz diagrams as PNG)
 
-Needs: pandoc, graphviz (dot) and `pip install weasyprint`.
+Needs: pandoc, graphviz (dot) and `pip install weasyprint python-docx`.
 Run:   python scripts/build_submission.py
 """
 from __future__ import annotations
@@ -98,7 +99,67 @@ def build_pdf(md: str) -> None:
     HTML(string=html, base_url=str(ROOT)).write_pdf(OUT / "Assignment1_submission.pdf")
 
 
+def build_docx(md: str) -> None:
+    from docx import Document
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt, RGBColor
+
+    png = {}
+    for name in ("batch_path", "online_path"):
+        png[name] = DOCS / "diagrams" / f"{name}.png"
+        subprocess.run(["dot", "-Tpng", "-Gdpi=200", str(DOCS / "diagrams" / f"{name}.dot"),
+                        "-o", str(png[name])], check=True)
+    word_md = re.sub(r"\*\*Batch path\*\*\n\n```mermaid\n.*?```\n",
+                     f"![]({png['batch_path']}){{height=11cm}}\n", md, count=1, flags=re.S)
+    word_md = re.sub(r"\*\*Online path\*\*\n\n```mermaid\n.*?```\n",
+                     f"![]({png['online_path']}){{height=11cm}}\n", word_md, count=1, flags=re.S)
+    word_md = word_md.replace("\n---\n", "\n")
+    # Pandoc markdown needs a blank line before a list that follows a paragraph line.
+    word_md = re.sub(r"(?m)^(?!- |\s)(\S.*)\n(- )", r"\1\n\n\2", word_md)
+    out = OUT / "Assignment1_submission.docx"
+    subprocess.run(["pandoc", "-f", "markdown+pipe_tables+fenced_code_blocks", "-t", "docx", "-o", str(out)],
+                   input=word_md, text=True, check=True)
+    for name in png:
+        png[name].unlink()
+
+    doc = Document(out)
+    sizes = {"Normal": 10.5, "Body Text": 10.5, "First Paragraph": 10.5, "Compact": 10.5,
+             "Title": 18, "Heading 1": 16, "Heading 2": 13, "Heading 3": 11,
+             "Verbatim Char": 9, "Source Code": 9}
+    for st in doc.styles:
+        name = getattr(st, "name", None)
+        if name in sizes and hasattr(st, "font"):
+            st.font.size = Pt(sizes[name])
+            if name not in ("Verbatim Char", "Source Code"):
+                st.font.name = "Calibri"
+            if name.startswith(("Heading", "Title")):
+                st.font.color.rgb = RGBColor(0x10, 0x30, 0x6B)
+    for table in doc.tables:
+        tblPr = table._tbl.tblPr
+        borders = OxmlElement("w:tblBorders")
+        for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            el = OxmlElement(f"w:{edge}")
+            el.set(qn("w:val"), "single"); el.set(qn("w:sz"), "4"); el.set(qn("w:color"), "B9C2D0")
+            borders.append(el)
+        tblPr.append(borders)
+        for cell in table.rows[0].cells:
+            shd = OxmlElement("w:shd")
+            shd.set(qn("w:val"), "clear"); shd.set(qn("w:color"), "auto"); shd.set(qn("w:fill"), "EEF2F9")
+            cell._tc.get_or_add_tcPr().append(shd)
+        for row in table.rows:
+            for cell in row.cells:
+                for par in cell.paragraphs:
+                    for run in par.runs:
+                        run.font.size = Pt(9 if run.style and run.style.name == "Verbatim Char" else 9.5)
+    for section in doc.sections:
+        section.left_margin = section.right_margin = Pt(54)
+        section.top_margin = section.bottom_margin = Pt(54)
+    doc.save(out)
+
+
 if __name__ == "__main__":
     md = build_markdown()
     build_pdf(md)
+    build_docx(md)
     print("written:", *sorted(p.name for p in OUT.iterdir()))

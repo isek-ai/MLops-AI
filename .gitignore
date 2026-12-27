@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+# Rebuilt by scripts/build_snapshots.py (about 4 MB); a one-day sample is in data/sample/
+data/processed/

@@ -1,0 +1,26 @@
+// Online path. Render: dot -Tsvg online_path.dot -o online_path.svg
+digraph online {
+  graph [rankdir=TB, fontname="DejaVu Sans", nodesep=0.4, ranksep=0.35, pad=0.2,
+         label="Online path", labelloc=t, fontsize=13];
+  node  [shape=box, style="rounded,filled", fillcolor="#ffffff", color="#444444", fontname="DejaVu Sans", fontsize=10];
+  edge  [color="#444444", fontname="DejaVu Sans", fontsize=9];
+  t   [label="Trigger: scheduler asks about one PC", shape=oval, fillcolor="#e8eefc"];
+  cms [label="Club management system\nlive data of one PC", shape=cylinder, fillcolor="#f3f3f3"];
+  {rank=same; t; cms;}
+  subgraph cluster_s {
+    label="SERVICE BOUNDARY: online API"; style="dashed,rounded"; color="#1f5fbf"; fontcolor="#1f5fbf"; fontsize=11;
+    req  [label="1. Receive request"];
+    read [label="2. Read live data of this PC"];
+    chk  [label="3. Check data", shape=diamond, style=filled, fillcolor="#fff6e0"];
+    pred [label="4. Predict"];
+    ans  [label="5. Send answer", fillcolor="#eaf7ea"];
+  }
+  sch [label="Job scheduler", fillcolor="#f3f3f3"];
+  pc  [label="Program on each PC", fillcolor="#f3f3f3"];
+  no  [label="Error: PC is kept for guests", fillcolor="#fde8e8"];
+  t -> req; req -> read; cms -> read [label="input"];
+  read -> chk; chk -> pred [label="ok"]; pred -> ans;
+  ans -> sch [label="output"];
+  sch -> pc [label="action: give PC to a job\nor keep for guests"];
+  chk -> no [label="fail"];
+}
